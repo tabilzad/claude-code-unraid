@@ -7,6 +7,8 @@ below is the release tag.
 
 ## [Unreleased]
 
+## [0.1.0-beta.9] - 2026-12-19
+
 ### Fixed
 
 - The tmux download failed with `Protocol "http" disabled (in redirect)` when the
