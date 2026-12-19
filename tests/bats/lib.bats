@@ -252,3 +252,18 @@ STUB
   [ -z "$(find "$FLASH_DIR/bin" "$RUN_DIR" -maxdepth 1 -name '*dl.*' 2>/dev/null)" ]
   [ ! -e "$FLASH_DIR/bin/thing" ]
 }
+
+@test "download: https only; CCU_DOWNLOAD_REDIRECTS=any widens --proto as well as --proto-redir (#7)" {
+  # curl applies --proto to redirects too: widening --proto-redir alone never
+  # let the tmux download follow the Slackware redirector to an http mirror.
+  make_stub curl 'exit 0'
+  download https://downloads.claude.ai/x "$BATS_TEST_TMPDIR/out" 7
+  assert_contains "$(calls curl)" '--proto =https --proto-redir =https --tlsv1.2'
+  : >"$FAKEROOT/calls.log"
+  CCU_DOWNLOAD_REDIRECTS=any download https://mirrors.slackware.com/x "$BATS_TEST_TMPDIR/out" 7
+  assert_contains "$(calls curl)" '--proto =https\,http --proto-redir =https\,http --tlsv1.2'
+  : >"$FAKEROOT/calls.log"
+  # Only an https first request is widened; any other URL keeps its own scheme.
+  CCU_DOWNLOAD_REDIRECTS=any download file:///x "$BATS_TEST_TMPDIR/out" 7
+  assert_contains "$(calls curl)" '--proto =file --proto-redir =https\,http'
+}

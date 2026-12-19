@@ -305,8 +305,9 @@ url_allowed() {
 #   retries and a timeout scaled to the size (assumes at least 256 KiB/s).
 #   Redirects: up to three, to https only, unless CCU_DOWNLOAD_REDIRECTS=any
 #   (the Slackware redirector may hand out http mirrors; the pinned sha256 is
-#   what guarantees integrity there). Falls back to wget when curl is missing
-#   (or CCU_FORCE_WGET=1 in test mode).
+#   what guarantees integrity there). The first request stays https either
+#   way. Falls back to wget when curl is missing (or CCU_FORCE_WGET=1 in test
+#   mode).
 download() {
   local url=$1 out=$2 size=${3:-} max_time proto='=https' redir='=https'
   [[ "$size" =~ ^[0-9]+$ ]] || size=314572800
@@ -315,7 +316,15 @@ download() {
     file:///*) proto='=file' ;;
     http://127.0.0.1*) proto='=http' ;;
   esac
-  [ "${CCU_DOWNLOAD_REDIRECTS:-strict}" = any ] && redir='=https,http'
+  if [ "${CCU_DOWNLOAD_REDIRECTS:-strict}" = any ]; then
+    # curl applies --proto to redirects as well, so --proto-redir alone can't
+    # let one reach http (issue #7). Widen --proto only for an https URL: the
+    # first request is that URL, so only a redirect can land on http.
+    redir='=https,http'
+    case "$url" in
+      https://*) proto='=https,http' ;;
+    esac
+  fi
   if command -v curl >/dev/null 2>&1 && ! { [ "$test_mode" = 1 ] && [ "${CCU_FORCE_WGET:-0}" = 1 ]; }; then
     curl --fail --silent --show-error --proto "$proto" --proto-redir "$redir" --tlsv1.2 \
       --location --max-redirs 3 \
