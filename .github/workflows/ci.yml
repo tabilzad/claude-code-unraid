@@ -40,6 +40,9 @@ jobs:
       - name: Install, reboot, corrupt-cache, remove and LOCAL scenarios
         run: ./scripts/dev-env --root make e2e-install
 
+      - name: tmux download through an https redirect to an http mirror (issue 7)
+        run: ./scripts/dev-env --root make e2e-redirect
+
   # The emulated host needs mount namespaces and tmpfs mounts, hence a
   # privileged container, isolated in its own job.
   e2e-host:

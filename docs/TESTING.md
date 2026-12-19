@@ -6,6 +6,7 @@
 |---|---|
 | `./scripts/dev-env make check` | lint (shellcheck, shfmt, php -l, plg lint, actionlint, output escaping) and the unit tests: bats for every script and hook with a fake root, PHP tests for the registry, the page endpoints and the validators |
 | `./scripts/dev-env --root make e2e-install` | Lime's real plugin manager against the rendered plg: install, reboot, corrupt cache, remove, `<LOCAL>` install |
+| `./scripts/dev-env --root make e2e-redirect` | issue #7 (`tests/e2e/tmux-redirect.sh`): the real curl and `install-tmux`, with `mirrors.slackware.com` pointed at a local https redirector (certificate from a throwaway CA in the system trust store) that redirects to a local http mirror. Checks that the old curl flags fail the way #7 reported, that the tmux download follows the redirect and verifies the package, that a default download still refuses it, and that a tampered package over http is rejected |
 | `DEV_ENV_DOCKER_ARGS=--privileged ./scripts/dev-env --root make e2e` | the emulated host (`tests/e2e/emulated-host.sh`): the nine scenarios below through the real plugin manager, pkgtools, the real launcher namespace and the real hooks, with a stub Claude binary |
 
 Emulated-host scenarios:

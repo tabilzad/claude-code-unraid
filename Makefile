@@ -13,7 +13,7 @@ SH_FILES    := $(shell ./scripts/list-shell-files)
 PHP_FILES   := $(shell find src scripts tests -name '*.php' -not -path 'tests/vendor/*' | sort)
 PLG_TEMPLATE := plugin/$(PLUGIN).plg.in
 
-.PHONY: check lint test build fmt lint-shell lint-php lint-plg lint-ca lint-workflows lint-escaping test-bats test-php list-shell-files e2e-install e2e
+.PHONY: check lint test build fmt lint-shell lint-php lint-plg lint-ca lint-workflows lint-escaping test-bats test-php list-shell-files e2e-install e2e-redirect e2e
 
 check: lint test
 	@echo "check: ok"
@@ -87,6 +87,12 @@ build:
 # container (needs root in the container: ./scripts/dev-env --root make e2e-install).
 e2e-install:
 	tests/e2e/plg-install.sh
+
+# Issue #7 end to end: the real curl and install-tmux through a local https
+# redirector that sends the download to an http mirror (needs root in the
+# container: ./scripts/dev-env --root make e2e-redirect).
+e2e-redirect:
+	tests/e2e/tmux-redirect.sh
 
 # The emulated host: all nine scenarios (needs root and --privileged:
 # DEV_ENV_DOCKER_ARGS=--privileged ./scripts/dev-env --root make e2e).
