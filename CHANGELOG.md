@@ -7,6 +7,14 @@ below is the release tag.
 
 ## [Unreleased]
 
+### Fixed
+
+- The tmux download failed with `Protocol "http" disabled (in redirect)` when the
+  Slackware redirector picked an http mirror, which left supervised sessions unavailable
+  (#7). It may now follow that redirect: the first request stays on https and the package
+  is still checked against its pinned sha256 before anything is extracted. The Claude Code
+  download stays https only.
+
 ## [0.1.0-beta.8] - 2026-11-25
 
 ### Changed

@@ -81,6 +81,41 @@ state() { sed -n "s/^$1=//p" "$STATE"; }
   assert_contains "$(calls notify)" 'tmux\ unavailable'
 }
 
+@test "a redirect to an http mirror is followed and the package still verified (#7)" {
+  # This curl stub acts like curl redirected to an http mirror: refused unless
+  # both --proto and --proto-redir allow http, otherwise it delivers the package.
+  export STUB_PKG_FILE="$MIRROR/$PKG"
+  cat >"$FAKEROOT/stubs/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+proto='' redir='' out=''
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --proto) proto=$2 ;;
+    --proto-redir) redir=$2 ;;
+    --output) out=$2 ;;
+  esac
+  shift
+done
+allows_http() {
+  case ",${1#=}," in
+    *,http,*) return 0 ;;
+  esac
+  return 1
+}
+if ! allows_http "$proto" || ! allows_http "$redir"; then
+  echo 'curl: (1) Protocol "http" disabled (in redirect)' >&2
+  exit 1
+fi
+cp -- "${STUB_PKG_FILE:?}" "$out"
+STUB
+  chmod 0755 "$FAKEROOT/stubs/bin/curl"
+  run install "$PKG" "https://mirrors.slackware.com/slackware/slackware64-15.0/slackware64/ap/$PKG"
+  [ "$status" -eq 0 ]
+  [ -z "$(state error)" ]
+  [ "$(state source)" = download ]
+  [ "$("$TARGET")" = "tmux 3.2a" ]
+}
+
 @test "a sha256 mismatch is rejected" {
   run install "$PKG" "" "0000000000000000000000000000000000000000000000000000000000000000"
   [ "$status" -eq 0 ]

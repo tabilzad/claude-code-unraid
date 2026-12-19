@@ -72,7 +72,7 @@ degrade where not.
 4. On any failure, keep the previous verified version if present (degraded mode) and raise an Unraid notification. Never fail the plg install.
 5. The binary is served uncompressed (292,232,560 bytes for 2.1.308, about 279 MiB; two cached versions use about 560 MB of flash). `zstd` is not used.
 
-**tmux** follows the same path with its own script (`install-tmux`): entities `TMUX_PKG`, `TMUX_URL`, `TMUX_SHA256`, `TMUX_SIZE`; cache `pkg/<TMUX_PKG>`; extract only `usr/bin/tmux` into `/usr/local/lib/PLUGIN/bin/`. A failure leaves supervised sessions unavailable and is reported by `status` and `doctor`; it never fails the install.
+**tmux** follows the same path with its own script (`install-tmux`): entities `TMUX_PKG`, `TMUX_URL`, `TMUX_SHA256`, `TMUX_SIZE`; cache `pkg/<TMUX_PKG>`; extract only `usr/bin/tmux` into `/usr/local/lib/PLUGIN/bin/`. The download starts on https at the Slackware redirector, which may send it to an http mirror: unlike the Claude binary, this one download may follow a redirect to http, because the pinned sha256 guarantees the package. A failure leaves supervised sessions unavailable and is reported by `status` and `doctor`; it never fails the install.
 
 ## 5. Lifecycle flows
 
