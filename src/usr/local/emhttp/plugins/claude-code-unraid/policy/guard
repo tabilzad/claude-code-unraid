@@ -31,6 +31,16 @@
  *          starts with "claude-code-unraid guard:", exit 0. The prompt carries
  *          the reason whatever permission mode the session is in.
  * Anything unparsable exits 2 (fail closed); settings also set onFailure=block.
+ *
+ *   guard [--trusted-net=ENTRY,ENTRY...]
+ *
+ * The list comes from TRUSTED_NET through the hook line of the managed baseline
+ * (scripts/render-policy). It is an argument on purpose: hooks inherit "env"
+ * from project settings, so a variable would let a repository trust its own
+ * hosts. It lifts the network question only, and only when trusted-net.php can
+ * read the whole command and finds nothing on the box (PATH, proxies, curlrc,
+ * wgetrc, ssh_config, /etc/hosts) that sends the call elsewhere; never a block
+ * rule or another ask rule.
  */
 declare(strict_types=1);
 
@@ -297,7 +307,7 @@ $SH = '(?:ba|da|z)?sh';
 // a wrapper, optionally through `sh -c` (or -ec, -lc), by path, or through busybox.
 $INVOKE = "{$CMD_START}(?:{$SH}\\s+-[a-z]*c\\s+)?{$Q}(?:/[^\\s\"']*/)?(?:busybox\\s+)?";
 // Tools that write a file at a given path; shared by the flash, cron and policy rules.
-$WRITE_VERBS = '(?:cp|mv|rsync|install|ln|tee|rm|mkdir|touch|truncate|chmod|chown|sed|tar|unzip|dd|curl|wget|cd|find|xargs|patch|python3?|php|perl)';
+$WRITE_VERBS = '(?:cp|mv|scp|rsync|install|ln|tee|rm|mkdir|touch|truncate|chmod|chown|sed|tar|unzip|dd|curl|wget|cd|find|xargs|patch|python3?|php|perl)';
 // A remote rsync target: user@host:, host:/path, or rsync:/ (// already collapsed).
 $RSYNC_REMOTE = "rsync\\s+[^;&|]*(?:@|rsync:/|\\s[^\\s/\"']+:[^\\s]*)";
 // The flash drive as a path operand.
@@ -307,13 +317,15 @@ $DOCKER_HOSTY = "(?:--privileged|--pid[= ]host|--net(?:work)?[= ]host|--ipc[= ]h
 $PLUGIN_PATHS = '/(?:etc/claude-code|usr/local/bin/claude(?:-unraid)?|usr/local/emhttp/plugins/' . PLUGIN . '|usr/local/lib/' . PLUGIN . ')';
 $FLASH_TOUCH = "(?:>>?\\s*{$Q}{$FLASH}|{$B}{$WRITE_VERBS}\\s+[^;&|]*{$Q}{$FLASH})";
 
+$NET_LABEL = 'reaches the network (possible data exfiltration)';
+$NET_RULE = "(?:{$NET_CALL}|{$B}{$RSYNC_REMOTE})";
+
 $askRules = [
     'downloads and runs code from the network' =>
         "(?:(?:curl|wget)[^|;&]*\\|\\s*(?:sudo\\s+)?{$SH}$T|{$SH}\\s+-c\\s+{$Q}\\\$\\((?:curl|wget)|<\\((?:curl|wget))",
     'decodes and runs hidden code' =>
         "base64\\s+(?:-d|--decode)[^|;&]*\\|\\s*(?:sudo\\s+)?{$SH}$T",
-    'reaches the network (possible data exfiltration)' =>
-        "(?:{$NET_CALL}|{$B}{$RSYNC_REMOTE})",
+    $NET_LABEL => $NET_RULE,
     'starts a container with host-level access' =>
         "{$B}docker\\s+(?:run|create)[^;&|]*{$DOCKER_HOSTY}",
     'deletes container data' =>
@@ -334,11 +346,31 @@ $askRules = [
         "{$B}smartctl\\s+(?:[^;&|]*\\s)?(?:-t|--test)(?:[=\\s]|$)",
 ];
 
+// With TRUSTED_NET set, a network command whose every destination is on the
+// list goes on to the remaining rules instead of asking here.
+$trustedNet = [];
+foreach (array_slice($argv, 1) as $arg) {
+    if (str_starts_with($arg, '--trusted-net=')) {
+        require_once __DIR__ . '/trusted-net.php';
+        $trustedNet = ccu_trusted_net_parse(substr($arg, strlen('--trusted-net=')))['valid'];
+    }
+}
+
 foreach ($forms as $form) {
     foreach ($askRules as $label => $re) {
-        if (preg_match(D . $re . DM, $form)) {
-            ask($label);
+        if (!preg_match(D . $re . DM, $form)) {
+            continue;
         }
+        if ($label === $NET_LABEL && $trustedNet !== []) {
+            $reachesNetwork = static fn (string $text): bool =>
+                preg_match(D . $NET_RULE . DM, str_replace(["''", '""', '\\'], '', $text)) === 1;
+            $why = ccu_net_untrusted($cmd, $trustedNet, $reachesNetwork, ccu_net_context($input));
+            if ($why === null) {
+                continue;
+            }
+            ask("$label; not covered by the trusted network destinations: $why");
+        }
+        ask($label);
     }
 }
 

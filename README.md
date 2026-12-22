@@ -92,8 +92,9 @@ work from the browser without SSH.
   by policy (and refused by Claude Code as root). Auto mode is disabled unless you allow it.
 - A **guard** hook blocks a short list of catastrophic commands outright (`mkfs`, `wipefs`,
   `dd` to a disk, `rm -rf` on `/mnt` or `/boot`, `zpool destroy`, SMART state changes) and
-  forces a prompt, with the reason, for network access, container escapes, mounts, cron,
-  service restarts, plugin changes and edits to its own policy.
+  forces a prompt, with the reason, for network access (except to destinations you list as
+  trusted), container escapes, mounts, cron, service restarts, plugin changes and edits to
+  its own policy.
 - An **audit** line goes to the syslog for every tool call (command text redacted and
   truncated; never the output).
 - **`/boot` is read-only** inside every session (a private mount namespace, so a plain

@@ -9,6 +9,10 @@
  *   CCU_ALLOW_AUTO_MODE  yes|no   yes removes "disableAutoMode"
  *   CCU_REMOTE_CONTROL   yes|no   yes removes "disableRemoteControl"
  *   CCU_CLEANUP_DAYS     integer >= 1 for "cleanupPeriodDays" (default 90)
+ *   CCU_TRUSTED_NET      IPs, CIDRs and hostnames the guard need not ask about;
+ *                        becomes the guard's --trusted-net argument. Entries
+ *                        that are not valid are dropped with a message, because
+ *                        a typo must not cost the box its whole policy
  *   CCU_HOOK_DIR         absolute directory holding guard, audit, session-hook
  *                        (defaults to the path in the template)
  *
@@ -20,6 +24,8 @@
  * validation passes. Exit 0 on success, 1 otherwise, with the reason on stderr.
  */
 declare(strict_types=1);
+
+require_once __DIR__ . '/../policy/trusted-net.php';
 
 function fail(string $msg): never
 {
@@ -79,6 +85,21 @@ if ($hookDir !== '') {
                         $policy['hooks'][$event][$mi]['hooks'][$hi]['command'] = $hookDir . '/' . basename($hook['command']);
                     }
                 }
+            }
+        }
+    }
+}
+
+$trusted = ccu_trusted_net_parse((string) getenv('CCU_TRUSTED_NET'));
+foreach ($trusted['invalid'] as $entry) {
+    fwrite(STDERR, "render-policy: TRUSTED_NET entry '$entry' ignored (not an IP address, a CIDR of /8 or narrower, or a hostname)\n");
+}
+if ($trusted['valid'] !== []) {
+    foreach ($policy['hooks']['PreToolUse'] ?? [] as $mi => $matcher) {
+        foreach ($matcher['hooks'] ?? [] as $hi => $hook) {
+            if (basename((string) ($hook['command'] ?? '')) === 'guard') {
+                // Canonical entries hold only [a-z0-9.:/-], so the shell that runs the hook sees one plain word.
+                $policy['hooks']['PreToolUse'][$mi]['hooks'][$hi]['command'] .= ' --trusted-net=' . implode(',', $trusted['valid']);
             }
         }
     }

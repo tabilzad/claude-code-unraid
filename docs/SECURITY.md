@@ -77,6 +77,38 @@ the plugin directory and the installed binary; `smartctl -t` self-tests; and wri
 Unparsable hook input blocks the call (fail closed), and the hook entry carries
 `onFailure: "block"` so a crashed guard blocks too.
 
+### Trusted network destinations
+
+`TRUSTED_NET` (settings page, empty by default) lists IP addresses, CIDR ranges and exact
+hostnames that the network question skips (issue #16). It lifts that one question and
+nothing else: the block tier, the other ask rules and Claude Code's own prompts still
+apply. The guard reads the command with an allowlist parser (`policy/trusted-net.php`)
+and asks, with the reason, whenever anything is unknown: shell syntax beyond words,
+quotes and plain operators, an option it does not know, a destination that is not a plain
+literal, a redirect (`curl -L`, wget without `--max-redirect=0`), a file written outside
+`/tmp` and `/mnt` or through a hidden path, a symlink or a hard link, or `ssh`/`scp` to
+this server itself. SPEC section 9 has the full list.
+
+A command line is not the whole story, so the guard also reads, on every call, what could
+send a trusted call somewhere else: proxy variables, the curl, wget and ssh configuration
+files (including what `ssh_config` includes), `/etc/hosts` for listed names, and which
+program `PATH` resolves each name to. A file planted by an earlier step, by the Write tool
+or any other means, brings the question back on the next call. `curl -q`,
+`wget --no-config` and `ssh -F none` skip the configuration files when they are in the way.
+
+What it cannot see, and what the list means:
+
+- A listed host is trusted with anything: list only what you would let a session send any
+  file to and, for `ssh`, run any command on. A public service that accepts uploads (a
+  gist, an issue comment) is a destination for leaked data too.
+- A hostname is trusted by name. Whoever answers DNS for it (and so `/etc/resolv.conf`)
+  decides where it goes; TLS stops that for `https` unless `-k` turns the check off.
+  Prefer addresses.
+- Aliases and functions from shell startup files that Claude Code loads into its shell, a
+  replaced `/usr/bin/curl`, `LD_PRELOAD` or `BASH_ENV`: anything that changes what a name
+  does without showing in the command. These need root writes the guard does not ask
+  about either, and they defeat its other rules in the same way.
+
 ### Path aliases the guard folds
 
 Two spellings reach a protected place without naming it, so the guard folds them before
@@ -108,7 +140,8 @@ It matches text. Known gaps, kept deliberately rather than pretending otherwise:
 - `docker exec <container> ...` beyond the network and `curl | sh` patterns;
 - `grep curl file` and similar mentions of a network tool as an argument prompt once
   (a false positive that costs one click; the broad match is what catches
-  `docker exec x sh -c "curl ..."`).
+  `docker exec x sh -c "curl ..."`). With a `TRUSTED_NET` list, a command the reader
+  understands completely and that calls nothing stays silent.
 
 Manual mode does not depend on the guard: every one of these still draws the ordinary
 permission prompt. The read-only `/boot` does not depend on it either, except through the

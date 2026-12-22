@@ -12,7 +12,9 @@
  */
 declare(strict_types=1);
 
-const CCU_CFG_KEYS = ['DATA_DIR', 'CHANNEL', 'RESTORE_SESSIONS', 'MAX_RESTORE', 'CLEANUP_DAYS', 'ALLOW_AUTO_MODE', 'ALLOW_BOOT_RW', 'REMOTE_CONTROL', 'EVENT_TIMEOUT', 'MANAGED_CLAUDE_MD'];
+require_once __DIR__ . '/../policy/trusted-net.php';
+
+const CCU_CFG_KEYS = ['DATA_DIR', 'CHANNEL', 'RESTORE_SESSIONS', 'MAX_RESTORE', 'CLEANUP_DAYS', 'ALLOW_AUTO_MODE', 'TRUSTED_NET', 'ALLOW_BOOT_RW', 'REMOTE_CONTROL', 'EVENT_TIMEOUT', 'MANAGED_CLAUDE_MD'];
 
 function ccu_validate_cfg(array $post, callable $dataDirCheck): array
 {
@@ -59,6 +61,16 @@ function ccu_validate_cfg(array $post, callable $dataDirCheck): array
     }
     if (array_key_exists('CHANNEL', $clean) && $clean['CHANNEL'] !== 'stable') {
         $clean['CHANNEL'] = 'stable';
+    }
+    if (array_key_exists('TRUSTED_NET', $clean)) {
+        $trusted = ccu_trusted_net_parse($clean['TRUSTED_NET']);
+        foreach ($trusted['invalid'] as $entry) {
+            $save = false;
+            $messages[] = count($trusted['valid']) >= CCU_TRUSTED_NET_MAX
+                ? 'TRUSTED_NET takes at most ' . CCU_TRUSTED_NET_MAX . " entries ('$entry' is too many or not valid)"
+                : "TRUSTED_NET: '$entry' is not an IP address, a CIDR of /8 or narrower, or a hostname (no URL, port or wildcard)";
+        }
+        $clean['TRUSTED_NET'] = implode(', ', $trusted['valid']);
     }
     if (array_key_exists('DATA_DIR', $clean)) {
         $path = rtrim($clean['DATA_DIR'], '/');

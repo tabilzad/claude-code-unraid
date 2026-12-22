@@ -7,6 +7,16 @@ below is the release tag.
 
 ## [Unreleased]
 
+### Added
+
+- Trusted network destinations (#16). The guard asks before every command that reaches
+  the network; a new setting, empty by default, lists addresses, ranges and hostnames
+  that `curl`, `wget`, `ssh` and `scp` may reach without that question. It only lifts
+  the question when the guard can read the whole command and nothing on the box could
+  send the call elsewhere (a proxy, a curl, wget or ssh configuration file, `/etc/hosts`,
+  another `curl` in `PATH`); otherwise it asks and says why. The settings page help and
+  `docs/SECURITY.md` explain what to list and what not to.
+
 ## [0.1.0-beta.10] - 2026-12-22
 
 ### Changed

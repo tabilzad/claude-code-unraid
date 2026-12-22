@@ -98,3 +98,21 @@ function test_managed_claude_md_is_a_yes_no_switch(): void
     assert_same(false, $r['save']);
     assert_contains('MANAGED_CLAUDE_MD must be yes or no', implode("\n", $r['messages']));
 }
+
+function test_trusted_net_is_normalised_and_a_bad_entry_blocks_the_save(): void
+{
+    $r = ccu_validate_cfg(['TRUSTED_NET' => " 192.168.1.0/24 API.GitHub.com,,nas.lan  192.168.1.0/24 "], ok_checker());
+    assert_same(true, $r['save']);
+    assert_same('192.168.1.0/24, api.github.com, nas.lan', $r['post']['TRUSTED_NET']);
+    $r = ccu_validate_cfg(['TRUSTED_NET' => ''], ok_checker());
+    assert_same(true, $r['save']);
+    assert_same('', $r['post']['TRUSTED_NET']);
+    foreach (['0.0.0.0/0', 'https://api.github.com', '*.lan', 'nas:22', '10.1'] as $bad) {
+        $r = ccu_validate_cfg(['TRUSTED_NET' => "nas.lan, $bad"], ok_checker());
+        assert_same(false, $r['save'], $bad);
+        assert_contains('is not an IP address, a CIDR of /8 or narrower, or a hostname', implode("\n", $r['messages']), $bad);
+    }
+    $r = ccu_validate_cfg(['TRUSTED_NET' => implode(' ', array_map(static fn (int $i): string => "h$i.lan", range(1, 51)))], ok_checker());
+    assert_same(false, $r['save']);
+    assert_contains('TRUSTED_NET takes at most 50 entries', implode("\n", $r['messages']));
+}

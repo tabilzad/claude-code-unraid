@@ -61,6 +61,29 @@ get() { php "$JG" "$1" "$2"; }
   [ "$(get "$BASELINE" disableRemoteControl)" = 'true' ]
 }
 
+@test "TRUSTED_NET goes on the guard's hook line; bad entries are dropped and logged" {
+  printf 'TRUSTED_NET="192.168.1.0/24, API.github.com bogus/99 0.0.0.0/0"\n' >"$CFG"
+  run "$IP"
+  [ "$status" -eq 0 ]
+  [ "$(get "$BASELINE" hooks.PreToolUse.0.hooks.0.command)" = "\"/usr/local/emhttp/plugins/$PLUGIN/policy/guard --trusted-net=192.168.1.0/24,api.github.com\"" ]
+  [ "$(get "$BASELINE" permissions.defaultMode)" = '"default"' ]
+  # The stub log holds printf %q words.
+  assert_contains "$(calls logger | grep -F user.warning)" "TRUSTED_NET\\ entry\\ \\'bogus/99\\'\\ ignored"
+  assert_contains "$(calls logger | grep -F user.warning)" "TRUSTED_NET\\ entry\\ \\'0.0.0.0/0\\'\\ ignored"
+  [ -z "$(find "$FAKEROOT/run/$PLUGIN" -name 'policy*')" ]
+  # Only the guard gets the list, and an empty list takes it away again.
+  [ "$(get "$BASELINE" hooks.PostToolUse.0.hooks.0.command)" = "\"/usr/local/emhttp/plugins/$PLUGIN/policy/audit\"" ]
+  printf 'TRUSTED_NET=""\n' >"$CFG"
+  run "$IP"
+  [ "$(get "$BASELINE" hooks.PreToolUse.0.hooks.0.command)" = "\"/usr/local/emhttp/plugins/$PLUGIN/policy/guard\"" ]
+  # A shell metacharacter can never reach the hook line.
+  cat >"$CFG" <<'CFG'
+TRUSTED_NET="nas.lan;touch${IFS}/tmp/x $(id) `id` a|b"
+CFG
+  run "$IP"
+  [ "$(get "$BASELINE" hooks.PreToolUse.0.hooks.0.command)" = "\"/usr/local/emhttp/plugins/$PLUGIN/policy/guard\"" ]
+}
+
 @test "an invalid CLEANUP_DAYS keeps the previous baseline and alerts" {
   "$IP" >/dev/null
   local before
