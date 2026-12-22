@@ -7,6 +7,17 @@ below is the release tag.
 
 ## [Unreleased]
 
+## [0.1.0-beta.10] - 2026-12-22
+
+### Changed
+
+- Claude Code 2.1.352 replaces 2.1.326. The update downloads and verifies the new binary
+  (about 320 MB); the previous one stays cached on the flash drive. Since Claude Code
+  2.1.347, a session no longer reads `/root/.claude/CLAUDE.md` when `CLAUDE_CONFIG_DIR`
+  is set, which the plugin always does. Keep personal instructions in `CLAUDE.md` in the
+  plugin's config directory (shown under "Where things are"); the plugin's own Unraid
+  context in `/etc/claude-code/CLAUDE.md` is not affected.
+
 ### Fixed
 
 - Every supervised session could end at once when the bundled tmux crashed (#22). tmux
