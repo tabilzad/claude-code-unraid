@@ -9,15 +9,21 @@ updates:
     commit-message:
       prefix: "ci"
 
-  # The dev image base is pinned by digest (scripts/devenv/Dockerfile).
+  # The dev image base is pinned by digest (scripts/devenv/Dockerfile). Its PHP
+  # stays at 8.3, what Unraid 7.0 to 7.2 run, so only new digests of that tag are
+  # proposed: a newer PHP would lint code that the oldest supported Unraid rejects.
   - package-ecosystem: docker
     directory: "/scripts/devenv"
     schedule:
       interval: weekly
     commit-message:
       prefix: "dev-env"
+    ignore:
+      - dependency-name: "php"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
-  # So is the host-library image for the tmux test (scripts/hostenv/Dockerfile).
+  # The host-library image for the tmux test is pinned by digest too
+  # (scripts/hostenv/Dockerfile).
   - package-ecosystem: docker
     directory: "/scripts/hostenv"
     schedule:

@@ -11,9 +11,12 @@
 #   docker pull php:8.3-cli-bookworm
 #   docker inspect --format '{{index .RepoDigests 0}}' php:8.3-cli-bookworm
 #
-# PHP 8.3 matches Unraid 7.0 to 7.2; Unraid 7.3 ships PHP 8.4, so the code must
-# avoid anything deprecated in 8.4 (php -l does not catch that; keep it simple).
-FROM php:8.5-cli-bookworm@sha256:050713ce008e2360ea9dc96e1f9a075690132388d917fc3552806f7a7be6f2a0
+# PHP 8.3 matches Unraid 7.0 to 7.2, the oldest releases the plugin supports;
+# Unraid 7.3 ships PHP 8.4, so the code must avoid anything deprecated in 8.4
+# (php -l does not catch that; keep it simple). Stay on 8.3: a newer PHP accepts
+# syntax that Unraid 7.0 rejects, so .github/dependabot.yml only proposes new
+# 8.3 digests, never 8.4 or later.
+FROM php:8.3-cli-bookworm@sha256:ce9d5d5e168cd2cc8348ae9d784e075bfe2a106f1755f0bb91064a22dd98db0a
 
 ARG SHELLCHECK_VERSION=0.11.0
 ARG SHELLCHECK_SHA256=8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
