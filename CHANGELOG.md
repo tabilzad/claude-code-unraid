@@ -7,6 +7,8 @@ below is the release tag.
 
 ## [Unreleased]
 
+## [0.1.0-beta.11] - 2026-12-22
+
 ### Added
 
 - Trusted network destinations (#16). The guard asks before every command that reaches
