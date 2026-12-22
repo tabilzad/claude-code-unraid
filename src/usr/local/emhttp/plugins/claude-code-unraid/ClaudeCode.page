@@ -279,6 +279,17 @@ _(Allow auto mode)_:
 With *No*, Claude Code's classifier-driven auto mode is removed from the permission mode cycle and every command prompts (Manual mode). Bypass mode is always disabled; Claude Code refuses it as root anyway.
 :end
 
+_(Trusted network destinations)_:
+: <input type="text" name="TRUSTED_NET" maxlength="1000" value="<?=ccu_h($ccu_cfg['TRUSTED_NET'] ?? '')?>" placeholder="192.168.1.0/24, api.github.com" spellcheck="false">
+
+:ccu_trusted_plug:
+The guard asks before every command that reaches the network, in auto mode too, because that is how injected instructions would send data out. List IP addresses, ranges (CIDR) or exact hostnames here, separated by commas, and the guard no longer asks for `curl`, `wget`, `ssh` and `scp` commands that go only to them. Claude Code's own permission prompts and auto mode checks still apply, and so do the guard's other rules. Empty means: always ask.
+
+List only what you would let a session send any file to, and for `ssh`, run any command on. A public site that accepts uploads can receive leaked data too. Prefer addresses over names: a name is trusted by name, so whoever answers DNS for it decides where it goes. Do not list another name of this server.
+
+The guard still asks when it cannot read the whole command; for redirects (`curl -L`, and `wget` without `--max-redirect=0`); for proxies; for files written anywhere but under `/tmp` or `/mnt`; for `ssh` or `scp` to this server itself; and while something outside the command could send the call elsewhere: a proxy variable, a curl, wget or ssh configuration file it cannot vouch for, `/etc/hosts`, or another `curl` earlier in `PATH`. `curl -q` (as the first option), `wget --no-config` and `ssh -F none` skip those files; `curl --noproxy '*'` and `wget --no-proxy` skip the proxy variables.
+:end
+
 _(Unraid context for every session)_:
 : <?=ccu_select('MANAGED_CLAUDE_MD', strtolower((string) ($ccu_cfg['MANAGED_CLAUDE_MD'] ?? 'yes')))?>
 

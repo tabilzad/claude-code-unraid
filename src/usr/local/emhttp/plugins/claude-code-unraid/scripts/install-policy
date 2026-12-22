@@ -3,7 +3,8 @@
 #
 #   /etc/claude-code/managed-settings.d/99-<plugin>-baseline.json
 #       rendered from policy/99-baseline.json.in with the cfg's choices
-#       (ALLOW_AUTO_MODE, REMOTE_CONTROL, CLEANUP_DAYS); loads last, wins
+#       (ALLOW_AUTO_MODE, REMOTE_CONTROL, CLEANUP_DAYS, TRUSTED_NET); loads
+#       last, wins
 #   /etc/claude-code/managed-settings.d/50-user-<name>.json
 #       one per valid /boot/config/plugins/<plugin>/policy.d/<name>.json
 #   /etc/claude-code/CLAUDE.md
@@ -42,11 +43,17 @@ tmp=$(mktemp -- "$RUN_DIR/policy.XXXXXXXX") || {
   log err "cannot create a temporary file under $RUN_DIR"
   exit 0
 }
+errs=$(mktemp -- "$RUN_DIR/policy-err.XXXXXXXX") || {
+  rm -f -- "$tmp"
+  log err "cannot create a temporary file under $RUN_DIR"
+  exit 0
+}
 if CCU_ALLOW_AUTO_MODE="$(cfg_bool ALLOW_AUTO_MODE no)" \
 CCU_REMOTE_CONTROL="$(cfg_bool REMOTE_CONTROL no)" \
 CCU_CLEANUP_DAYS="$(cfg_get CLEANUP_DAYS 90)" \
+CCU_TRUSTED_NET="$(cfg_get TRUSTED_NET)" \
 CCU_HOOK_DIR="${CCU_HOOK_DIR_OVERRIDE:-$HOOK_DIR}" \
-  "$SCRIPT_DIR/render-policy" "$TEMPLATE" "$tmp" && json_object_ok "$tmp"; then
+  "$SCRIPT_DIR/render-policy" "$TEMPLATE" "$tmp" 2>"$errs" && json_object_ok "$tmp"; then
   if atomic_write "$BASELINE" 0644 <"$tmp"; then
     log info "policy baseline written to ${BASELINE#"$ROOT"}"
   else
@@ -56,7 +63,11 @@ else
   log err "policy baseline could not be rendered; the previous baseline (if any) is kept"
   notify alert "Claude Code policy not updated" "The managed policy baseline could not be rendered. Check CLEANUP_DAYS in the plugin settings and the plugin log."
 fi
-rm -f -- "$tmp"
+# render-policy's messages: an ignored TRUSTED_NET entry, or why it failed.
+while IFS= read -r line; do
+  log warning "$line"
+done <"$errs"
+rm -f -- "$tmp" "$errs"
 
 # 2. User drop-ins.
 declare -A wanted=()

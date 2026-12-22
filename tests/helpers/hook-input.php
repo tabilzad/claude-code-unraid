@@ -7,6 +7,8 @@
  *   hook-input.php write "/path" [TOOL]       PreToolUse for Write (or Edit, MultiEdit, NotebookEdit)
  *   hook-input.php tool  NAME                 PreToolUse for another tool
  *   hook-input.php post  TOOL KEY=VALUE...    PostToolUse with the given tool_input fields
+ *
+ * HOOK_CWD replaces the working directory the input reports.
  */
 declare(strict_types=1);
 
@@ -14,7 +16,7 @@ declare(strict_types=1);
 $common = [
     'session_id' => 'sess-0123456789abcdef',
     'transcript_path' => '/data/config/projects/-data-work-server/sess.jsonl',
-    'cwd' => '/data/work/server',
+    'cwd' => getenv('HOOK_CWD') ?: '/data/work/server',
     'permission_mode' => 'default',
 ];
 switch ($mode) {
