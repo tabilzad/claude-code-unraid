@@ -126,7 +126,7 @@ login_present() {
 cmd_status() {
   local json=0
   [ "${1:-}" = --json ] && json=1
-  local pversion cversion csource cerror cpath cverified tversion terror mode config_dir
+  local pversion cversion csource cerror cpath cverified tversion terror tserver mode config_dir
   local dd_path dd_valid dd_reason dd_fuse login token_present exported line f
   pversion=$(plugin_version)
   cversion=$(state_get "$BINARY_STATE" version 2>/dev/null || true)
@@ -136,6 +136,7 @@ cmd_status() {
   cverified=$(binary_verified)
   tversion=$(state_get "$TMUX_STATE" version 2>/dev/null || true)
   terror=$(state_get "$TMUX_STATE" error 2>/dev/null || true)
+  tserver=$(tmux_server_version)
   mode=$("$SCRIPTS/mode" get)
   config_dir=$("$SCRIPTS/mode" config-dir)
   dd_path=""
@@ -173,6 +174,7 @@ cmd_status() {
       printf 'tmux.version=%s\n' "$tversion"
       printf 'tmux.available=@bool:%s\n' "$([ -n "$tversion" ] && echo yes || echo no)"
       printf 'tmux.error=%s\n' "$terror"
+      printf 'tmux.server_version=%s\n' "$tserver"
       printf 'mode=%s\n' "$mode"
       printf 'config_dir=%s\n' "$config_dir"
       printf 'data_dir.path=%s\n' "$dd_path"
@@ -213,6 +215,9 @@ cmd_status() {
   fi
   if [ -n "$tversion" ]; then
     printf 'tmux:          %s\n' "$tversion"
+    if [ -n "$tserver" ] && [ "$tserver" != "$tversion" ]; then
+      printf '               running sessions still use tmux %s until all of them are stopped\n' "$tserver"
+    fi
   else
     printf 'tmux:          NOT AVAILABLE%s (supervised sessions disabled)\n' "${terror:+ ($terror)}"
   fi
@@ -456,8 +461,13 @@ cmd_doctor() {
   local tver terr
   tver=$(state_get "$TMUX_STATE" version 2>/dev/null || true)
   terr=$(state_get "$TMUX_STATE" error 2>/dev/null || true)
-  if [ -n "$tver" ] && [ -x "$LIB_DIR/bin/tmux" ]; then
+  if [ -n "$tver" ] && [ -x "$TMUX_BIN" ]; then
     pass "tmux $tver available for supervised sessions"
+    local tsrv
+    tsrv=$(tmux_server_version)
+    if [ -n "$tsrv" ] && [ "$tsrv" != "$tver" ]; then
+      warn "supervised sessions still run in tmux $tsrv, which tmux $tver replaced; stop them all (claude-unraid stop --all) and start them again, or reboot"
+    fi
   else
     warn "tmux unavailable (${terr:-not installed}); supervised sessions and restore are disabled"
   fi
@@ -538,8 +548,7 @@ cmd_doctor() {
 # ---------------------------------------------------------------------------
 # Supervised sessions: the bundled tmux, one session per workspace
 # ---------------------------------------------------------------------------
-TMUX_BIN="$LIB_DIR/bin/tmux"
-TMUX_SOCK="$RUN_DIR/tmux.sock"
+# TMUX_BIN and TMUX_SOCK come from lib.sh, which install-tmux shares.
 SESSIONS_DIR="$RUN_DIR/sessions"
 REGISTRY="$SCRIPTS/registry"
 

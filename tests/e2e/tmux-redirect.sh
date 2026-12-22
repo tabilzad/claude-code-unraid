@@ -4,14 +4,16 @@
 #
 #   ./scripts/dev-env --root make e2e-redirect
 #
-# The Slackware redirector (mirrors.slackware.com) sends each request to a
-# mirror it picks by location, and some of those mirrors are http. Both are
-# stood in for locally, nothing is fetched from the network:
-#   - /etc/hosts points mirrors.slackware.com at 127.0.0.1;
+# A Slackware mirror may redirect a request to another mirror, and some of
+# those are http: the Slackware redirector (mirrors.slackware.com), where the
+# package came from when #7 was reported, picks one by location. The host in
+# release/tmux.lock and an http mirror behind it are stood in for locally,
+# nothing is fetched from the network:
+#   - /etc/hosts points the lock's host at 127.0.0.1;
 #   - an https server there, with a certificate from a throwaway CA added to
 #     the system trust store, answers every request with a 302 to an http
 #     mirror on 127.0.0.1:8080;
-#   - that mirror serves a fake tmux package from a Slackware-shaped tree.
+#   - that mirror serves a fake tmux package under the lock's path.
 # install-tmux runs unmodified (not in test mode) against a fake root, with
 # the URL from release/tmux.lock.
 #
@@ -25,11 +27,16 @@ set -uo pipefail
 PLUGIN=claude-code-unraid
 REPO=${REPO_ROOT:-/work}
 SCRIPTS="$REPO/src/usr/local/emhttp/plugins/$PLUGIN/scripts"
-HOST=mirrors.slackware.com
 MIRROR_PORT=8080
-AP=/slackware/slackware64-15.0/slackware64/ap
-PKG=tmux-3.2a-x86_64-1.txz
-URL="https://$HOST$AP/$PKG"
+# Everything about the package comes from the lock, so a re-pin is covered.
+PKG=$(sed -n 's/^TMUX_PKG=//p' "$REPO/release/tmux.lock")
+URL=$(sed -n 's/^TMUX_URL=//p' "$REPO/release/tmux.lock")
+VERSION=${PKG#tmux-}
+VERSION=${VERSION%%-x86_64-*}
+HOST=${URL#https://}
+HOST=${HOST%%/*}
+AP=${URL#https://"$HOST"}
+AP=${AP%/*}
 CA_FILE=/usr/local/share/ca-certificates/ccu-e2e-redirect.crt
 pass_n=0
 pids=()
@@ -59,8 +66,8 @@ for tool in curl openssl python3 update-ca-certificates xz; do
     exit 1
   }
 done
-if [ "$(sed -n 's/^TMUX_URL=//p' "$REPO/release/tmux.lock")" != "$URL" ]; then
-  echo "e2e-redirect: release/tmux.lock no longer points at $URL" >&2
+if [ -z "$PKG" ] || [ "$URL" != "https://$HOST$AP/$PKG" ]; then
+  echo "e2e-redirect: release/tmux.lock has no https TMUX_URL ending in TMUX_PKG" >&2
   exit 1
 fi
 
@@ -107,7 +114,7 @@ cp "$W/ca.crt" "$CA_FILE"
 update-ca-certificates >/dev/null 2>&1 || fail "update-ca-certificates failed"
 printf '127.0.0.1 %s\n' "$HOST" >>/etc/hosts
 
-make_pkg "$W/mirror$AP/$PKG" "tmux 3.2a"
+make_pkg "$W/mirror$AP/$PKG" "tmux $VERSION"
 sha=$(sha256sum "$W/mirror$AP/$PKG" | cut -d' ' -f1)
 size=$(stat -c %s "$W/mirror$AP/$PKG")
 
@@ -183,11 +190,11 @@ cache="$W/root/boot/config/plugins/$PLUGIN/pkg/$PKG"
 : >"$W/mirror.log"
 run_install_tmux || fail "install-tmux exited non-zero"
 [ -z "$(state error)" ] || fail "install-tmux recorded an error: $(state error)"
-[ "$(state version)" = 3.2a ] || fail "tmux.state version is '$(state version)', expected 3.2a"
+[ "$(state version)" = "$VERSION" ] || fail "tmux.state version is '$(state version)', expected $VERSION"
 [ "$(state source)" = download ] || fail "tmux.state source is '$(state source)', expected download"
 mirror_served || fail "the http mirror did not serve the package"
 [ "$(sha256sum "$cache" | cut -d' ' -f1)" = "$sha" ] || fail "the cached package is not the verified one"
-[ "$("$target")" = "tmux 3.2a" ] || fail "the extracted tmux does not run"
+[ "$("$target" -V)" = "tmux $VERSION" ] || fail "the extracted tmux does not run"
 ok "followed the redirect: the http mirror served the package, sha256 verified, cached and extracted"
 
 printf '\n==> 3 a default download stays https only\n'

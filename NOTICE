@@ -25,11 +25,12 @@ Third-party components
    `/host/boot`) were removed; Unraid-native rules were added.
 
 2. tmux (https://github.com/tmux/tmux), ISC License, Copyright (c) Nicholas
-   Marriott and contributors. The plugin fetches the unmodified Slackware 15.0
-   package tmux-3.2a-x86_64-1.txz from an official Slackware mirror at install
-   time, verifies its SHA256 (CI verified the package signature against the
-   Slackware Linux Project key), and extracts only usr/bin/tmux into the plugin's
-   own directory. The package is not redistributed with the plugin.
+   Marriott and contributors. The plugin fetches the unmodified Slackware
+   package tmux-3.5a-x86_64-1.txz from an official Slackware mirror at install
+   time, verifies its SHA256 (the package signature was verified against the
+   Slackware Linux Project key when it was pinned), and extracts only
+   usr/bin/tmux into the plugin's own directory. The package is not
+   redistributed with the plugin.
 
 3. The Unraid plugin manager script `plugin` from unraid/webgui
    (emhttp/plugins/dynamix.plugin.manager/scripts/plugin),

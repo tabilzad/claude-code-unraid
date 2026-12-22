@@ -50,7 +50,7 @@ Edit this table once. Everything else refers to these values.
 
   Source: `unraid/webgui` `sbin/emhttp_event`.
 - WebGUI POSTs require `csrf_token`; it's enforced in `local_prepend.php`. Follow the patterns in existing `dynamix` pages.
-- Guaranteed on the host: bash, PHP CLI (8.3 on 7.0-7.2, 8.4 on 7.3+), coreutils, util-linux (`unshare`, `flock`), `logger`, `sha256sum`, `wget`, `curl`, `upgradepkg`/`installpkg`, libevent and ncurses. **Not** guaranteed: `jq`, `tmux`, `screen`, `gpg`. Use PHP for JSON on the box. tmux is bundled by the plugin from a pinned Slackware 15.0 package (docs/SPIKE.md section 12).
+- Guaranteed on the host: bash, PHP CLI (8.3 on 7.0-7.2, 8.4 on 7.3+), coreutils, util-linux (`unshare`, `flock`), `logger`, `sha256sum`, `wget`, `curl`, `upgradepkg`/`installpkg`, libevent and ncurses. **Not** guaranteed: `jq`, `tmux`, `screen`, `gpg`. Use PHP for JSON on the box. tmux is bundled by the plugin from a pinned Slackware package (docs/SPIKE.md section 12). Not 3.2a: it crashes with ncurses 6.4-20230408 and later, which every supported Unraid ships (issue #22).
 - Claude Code:
   - managed settings live in `/etc/claude-code/managed-settings.json` plus `/etc/claude-code/managed-settings.d/*.json`, merged alphabetically, with managed precedence over everything
   - `CLAUDE_CONFIG_DIR` relocates `~/.claude` *and* `.claude.json`

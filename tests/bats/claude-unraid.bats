@@ -19,9 +19,9 @@ exit 0
 EOF
   chmod 0755 "$BINARY"
   printf 'version=1.2.3\nsha256=%s\nsource=cache\npath=%s\nerror=\n' "$(sha256sum "$BINARY" | cut -d' ' -f1)" "$BINARY" >"$RUN/binary.state"
-  printf '#!/bin/bash\necho tmux 3.2a\n' >"$LIB/bin/tmux"
+  printf '#!/bin/bash\necho tmux 3.5a\n' >"$LIB/bin/tmux"
   chmod 0755 "$LIB/bin/tmux"
-  printf 'pkg=tmux-3.2a-x86_64-1.txz\nversion=3.2a\npath=%s\nsource=cache\nerror=\n' "$LIB/bin/tmux" >"$RUN/tmux.state"
+  printf 'pkg=tmux-3.5a-x86_64-1.txz\nversion=3.5a\npath=%s\nsource=cache\nerror=\n' "$LIB/bin/tmux" >"$RUN/tmux.state"
   printf '{}\n' >"$FAKEROOT/etc/claude-code/managed-settings.d/99-$PLUGIN-baseline.json"
   : >"$FAKEROOT/var/lib/pkgtools/packages/$PLUGIN-2026.01.02.3-noarch-1"
   # the wrapper is exercised in launcher.bats; here unshare just runs the command
@@ -47,7 +47,7 @@ TOKEN="sk-ant-oat01-TESTTOKENTESTTOKENTESTTOKEN0123456789"
   [ "$status" -eq 0 ]
   assert_contains "$output" "plugin:        $PLUGIN 2026.01.02.3"
   assert_contains "$output" "claude code:   1.2.3 (from cache, verified: yes)"
-  assert_contains "$output" "tmux:          3.2a"
+  assert_contains "$output" "tmux:          3.5a"
   assert_contains "$output" "mode:          fallback"
   assert_contains "$output" "data dir:      /mnt/user/appdata/$PLUGIN (on /mnt/user, FUSE)"
   assert_contains "$output" "login:         no"
@@ -62,6 +62,43 @@ TOKEN="sk-ant-oat01-TESTTOKENTESTTOKENTESTTOKEN0123456789"
   printf '%s' "$output" >"$BATS_TEST_TMPDIR/status.json"
   run php "$REPO_ROOT/tests/helpers/status-shape.php" "$BATS_TEST_TMPDIR/status.json"
   [ "$output" = "shape ok" ]
+}
+
+@test "status and doctor flag sessions still running in a replaced tmux server (#22)" {
+  # A server started by the previous binary still answers on the socket.
+  cat >"$LIB/bin/tmux" <<'EOF'
+#!/bin/bash
+case "$*" in
+  *"display-message -p #{version}") echo 3.2a ;;
+  *) echo tmux 3.5a ;;
+esac
+EOF
+  : >"$RUN/tmux.sock"
+  run "$CU" status
+  [ "$status" -eq 0 ]
+  assert_contains "$output" "tmux:          3.5a"
+  assert_contains "$output" "running sessions still use tmux 3.2a until all of them are stopped"
+  run "$CU" status --json
+  [ "$status" -eq 0 ]
+  [ "$(printf '%s' "$output" | php -r 'echo json_decode(stream_get_contents(STDIN), true)["tmux"]["server_version"];')" = 3.2a ]
+  run "$CU" doctor
+  assert_contains "$output" "PASS  tmux 3.5a"
+  assert_contains "$output" "WARN  supervised sessions still run in tmux 3.2a, which tmux 3.5a replaced"
+}
+
+@test "status says nothing about the tmux server when it runs the installed version" {
+  cat >"$LIB/bin/tmux" <<'EOF'
+#!/bin/bash
+case "$*" in
+  *"display-message -p #{version}") echo 3.5a ;;
+  *) echo tmux 3.5a ;;
+esac
+EOF
+  : >"$RUN/tmux.sock"
+  run "$CU" status
+  assert_not_contains "$output" "running sessions still use"
+  run "$CU" doctor
+  assert_not_contains "$output" "still run in tmux"
 }
 
 @test "status reflects a persisted login and the emergency token" {
@@ -188,7 +225,7 @@ TOKEN="sk-ant-oat01-TESTTOKENTESTTOKENTESTTOKEN0123456789"
   run "$CU" doctor
   [ "$status" -eq 0 ]
   assert_contains "$output" "PASS  Claude Code 1.2.3 installed and verified"
-  assert_contains "$output" "PASS  tmux 3.2a"
+  assert_contains "$output" "PASS  tmux 3.5a"
   assert_contains "$output" "WARN  data directory /mnt/user/appdata/$PLUGIN is on /mnt/user (FUSE)"
   assert_contains "$output" "PASS  flash share is not exported"
   assert_contains "$output" "PASS  managed policy baseline present"

@@ -253,22 +253,52 @@ tmux is absent from Unraid (section 1). Options considered:
    `/usr/local/lib/PLUGIN/bin/tmux` and run it with a private socket directory.
    **Chosen.** Nothing outside the plugin's directories changes and removal is trivial.
 
-Package facts (source: `mirrors.slackware.com`, verified 2026-10-22):
+Package facts (verified 2026-12-21, issue #22):
 
 | Field | Value |
 |---|---|
-| URL | `https://mirrors.slackware.com/slackware/slackware64-15.0/slackware64/ap/tmux-3.2a-x86_64-1.txz` |
-| Size | 366,896 bytes |
-| SHA256 | `c54aaafd013b09ade3ffbdc553b64b9a29835bc717435982defced205a6772b9` |
-| Signature | `tmux-3.2a-x86_64-1.txz.asc`, `VALIDSIG EC5649DA401E22ABFA6736EF6A4463C040102233` (Slackware Linux Project `<security@slackware.com>`) |
-| Shared libraries | `libutil.so.1`, `libtinfo.so.6` (ncurses), `libevent_core-2.1.so.7` (libevent 2.1.x), `libm`, `libresolv`, `libc` |
+| URL | `https://slackware.uk/cumulative/slackware64-current/slackware64/ap/tmux-3.5a-x86_64-1.txz` |
+| Size | 413,000 bytes |
+| SHA256 | `cce3471ec96d6d011504c60a5db321c690f6b888a9dd7331587edfcd07aaa132` |
+| Signature | `tmux-3.5a-x86_64-1.txz.asc`, `VALIDSIG EC5649DA401E22ABFA6736EF6A4463C040102233` (Slackware Linux Project `<security@slackware.com>`), signed 2024-10-05 |
+| Shared libraries | `libtinfo.so.6` (ncurses; `tiparm_s@NCURSES6_TINFO_6.5.20240427`), `libevent_core-2.1.so.7` (libevent 2.1.x), `libm`, `libresolv`, `libc` (`GLIBC_2.38` at most) |
 | License | ISC (tmux); recorded in `NOTICE` |
 
-All of those libraries are in the Unraid base (libevent 2.1.12, ncurses 6.5+). The 15.0
-release tree is frozen, so the URL is stable; `slackware64-current` was rejected because
-its packages are replaced in place, which would break the pinned SHA256.
+Unraid 7.0.0 ships glibc 2.40, ncurses 6.5 (whose libtinfo exports `tiparm_s` at that
+version) and libevent 2.1.12; 7.4.1 ships glibc 2.44, ncurses 6.6 and libevent 2.1.13
+(read from the official release zips; neither has a tmux of its own).
 
-**ON-BOX**: `/usr/local/lib/PLUGIN/bin/tmux -V` prints `tmux 3.2a`.
+Why this package:
+
+- **3.2a crashes (issue #22).** The first pin was 3.2a from the frozen Slackware 15.0
+  tree. Since ncurses 6.4-20230408, `tparm()` returns NULL for string parameters of a
+  capability that the current terminal description (`cur_term`) does not contain.
+  tmux 3.2a releases `cur_term` after reading a terminal's capabilities and adds Cs
+  (cursor colour) and Ms (set the clipboard) from its own feature table for xterm-like
+  terminals, ttyd's xterm.js in the WebGUI included. It writes `tparm()`'s result to the
+  terminal unchecked, so the first time it expands either capability the server
+  segfaults in `tty_puts` and every session in it ends. A pane setting the cursor
+  colour (OSC 12) or the clipboard (OSC 52 with `set-clipboard on`) triggers it, and so
+  does `tmux load-buffer -w`, which Claude Code runs to copy inside tmux. tmux 3.4
+  switched to `tiparm_s()` and ignores its errors. Reproduced with the libraries of
+  Unraid 7.0.0 and 7.4.1 (ld.so, glibc, libtinfo, libevent, terminfo and locale taken
+  from the release zips) and on Debian trixie: 3.2a dies, 3.5a keeps running.
+  `tests/e2e/tmux-ncurses.sh` repeats both in CI.
+- **Newest that fits.** Slackware's 3.6b, 3.7b and 3.8a need `GLIBC_2.42` (Unraid 7.2
+  and later); 3.5a is the newest Slackware build that runs on every supported release.
+- **Stable URL.** Slackware 15.0 still ships 3.2a, and `slackware64-current` replaces
+  packages in place, which would break the pinned SHA256. The cumulative archive on
+  slackware.uk, an official Slackware mirror, keeps every package -current ever shipped
+  at a fixed URL. What was verified is the Slackware signature, not the host.
+
+A tmux server keeps running the binary it started from. After an update replaces the
+bundled tmux, sessions that were already running stay in the old server until all of
+them have ended, and new sessions join it. `install-tmux` asks the server on the
+plugin's socket for its version and, when it is not the installed one, logs it and
+raises a notification; `status` and `doctor` show it too. Stopping sessions is left to
+the user.
+
+**ON-BOX**: `/usr/local/lib/PLUGIN/bin/tmux -V` prints `tmux 3.5a`.
 
 ## 13. Plugin manager behaviour (confirmed from source)
 

@@ -43,6 +43,23 @@ jobs:
       - name: tmux download through an https redirect to an http mirror (issue 7)
         run: ./scripts/dev-env --root make e2e-redirect
 
+  # The real tmux binaries need the libraries of current Unraid hosts, which
+  # the bookworm dev image is too old for (scripts/hostenv/Dockerfile).
+  e2e-tmux:
+    name: bundled tmux on Unraid-era libraries (Docker hostenv)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The old tmux pin crashes, the pinned one survives (issue 22)
+        env:
+          DEV_ENV_IMAGE: hostenv
+        run: ./scripts/dev-env make e2e-tmux
+
   # The emulated host needs mount namespaces and tmpfs mounts, hence a
   # privileged container, isolated in its own job.
   e2e-host:

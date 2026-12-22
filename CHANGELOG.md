@@ -7,6 +7,18 @@ below is the release tag.
 
 ## [Unreleased]
 
+### Fixed
+
+- Every supervised session could end at once when the bundled tmux crashed (#22). tmux
+  3.2a, the Slackware 15.0 build the plugin bundled, segfaults with the ncurses of every
+  supported Unraid release as soon as it sends a cursor colour or a clipboard copy to a
+  terminal such as the WebGUI's, for example when Claude Code copies text. The plugin now
+  bundles Slackware's tmux 3.5a, which runs on Unraid 7.0 and later, and tries the new
+  tmux on the host before it replaces the installed one. Sessions that were running
+  during the update stay in the old tmux until all of them have stopped; the update
+  says so in a notification and `claude-unraid status` and `doctor` show it. Stop and
+  start them again, or reboot, when convenient.
+
 ## [0.1.0-beta.9] - 2026-12-19
 
 ### Fixed

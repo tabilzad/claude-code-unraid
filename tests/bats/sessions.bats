@@ -16,7 +16,7 @@ setup() {
   mkdir -p "$LIB/bin" "$RUN"
   install -m 0755 "$REPO_ROOT/tests/helpers/fake-tmux.bash" "$LIB/bin/tmux"
   install -m 0755 "$REPO_ROOT/tests/helpers/fake-claude.bash" "$FAKEROOT/usr/local/bin/claude"
-  printf 'pkg=tmux-3.2a-x86_64-1.txz\nversion=3.2a\npath=%s\nsource=cache\nerror=\n' "$LIB/bin/tmux" >"$RUN/tmux.state"
+  printf 'pkg=tmux-3.5a-x86_64-1.txz\nversion=3.5a\npath=%s\nsource=cache\nerror=\n' "$LIB/bin/tmux" >"$RUN/tmux.state"
   export FAKE_TMUX_STATE="$RUN/fake-tmux"
   export FAKE_CLAUDE_DUMP="$BATS_TEST_TMPDIR/dump"
   export CCU_RESTORE_GRACE=1

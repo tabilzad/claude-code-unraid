@@ -32,7 +32,7 @@ code. It never redistributes Claude Code:
   `DISABLE_AUTOUPDATER=1` in managed settings). A version bump is a reviewed pull request
   in the plugin repository and ships as a new plugin release.
 
-The plugin also fetches the unmodified **Slackware 15.0 tmux package** (ISC licensed) from
+The plugin also fetches an unmodified **Slackware tmux package** (ISC licensed) from
 an official Slackware mirror, pinned by sha256 (signature verified by hand when pinned), and
 extracts only `usr/bin/tmux` into the plugin's own directory. It does not install anything
 system-wide and does not conflict with NerdTools.

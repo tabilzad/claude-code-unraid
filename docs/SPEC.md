@@ -27,7 +27,7 @@ degrade where not.
 |---|---|
 | Tampered Claude binary (CDN, MITM, compromised mirror) | CI verifies the GPG-signed manifest against the pinned fingerprint `31DD DE24 DDFA B679 F42D 7BD2 BAA9 29FF 1A7E CACE`, then pins the sha256 in the `.plg`. The box verifies the sha256 on every boot, before exec |
 | Tampered plugin package | `<SHA256>` on every `<FILE>`; releases built only by CI from tags |
-| Tampered tmux package | SHA256 pinned in the `.plg` from a package whose Slackware signature CI verified; the box verifies the sha256 before extracting |
+| Tampered tmux package | SHA256 pinned in the `.plg` from a package whose Slackware signature was verified by hand when it was pinned; the box verifies the sha256 before extracting |
 | Prompt injection through logs or files the agent reads | Manual mode; guard ask-tier for network, exfiltration, `curl\|sh`, mounts, cron; audit log |
 | Agent writes to the flash drive or bricks the boot config | `/boot` remounted read-only in Claude's private mount namespace unless the user explicitly allows it per session; the `/proc/<pid>/root` gateway to the host view is guarded (ask) and logged, not closed (`docs/SECURITY.md`) |
 | Agent weakens its own policy | Baseline drop-in restored at every boot and loads last; guard asks before writes to `/etc/claude-code`, the plugin dirs and the launcher; `disableBypassPermissionsMode` |
@@ -72,7 +72,7 @@ degrade where not.
 4. On any failure, keep the previous verified version if present (degraded mode) and raise an Unraid notification. Never fail the plg install.
 5. The binary is served uncompressed (292,232,560 bytes for 2.1.308, about 279 MiB; two cached versions use about 560 MB of flash). `zstd` is not used.
 
-**tmux** follows the same path with its own script (`install-tmux`): entities `TMUX_PKG`, `TMUX_URL`, `TMUX_SHA256`, `TMUX_SIZE`; cache `pkg/<TMUX_PKG>`; extract only `usr/bin/tmux` into `/usr/local/lib/PLUGIN/bin/`. The download starts on https at the Slackware redirector, which may send it to an http mirror: unlike the Claude binary, this one download may follow a redirect to http, because the pinned sha256 guarantees the package. A failure leaves supervised sessions unavailable and is reported by `status` and `doctor`; it never fails the install.
+**tmux** follows the same path with its own script (`install-tmux`): entities `TMUX_PKG`, `TMUX_URL`, `TMUX_SHA256`, `TMUX_SIZE`; cache `pkg/<TMUX_PKG>`; extract only `usr/bin/tmux` into `/usr/local/lib/PLUGIN/bin/`. The package is a Slackware build from the slackware64-current cumulative archive on slackware.uk (docs/SPIKE.md section 12 says why that one). The download starts on https; unlike the Claude binary, it may follow a redirect to http, because the pinned sha256 guarantees the package. The extracted binary is run once (`tmux -V`, from a work directory under `/usr/local/lib/PLUGIN`, since `/run` is noexec) and must print the pinned version before it replaces the installed one; otherwise the installed binary stays and the failure is recorded. After an install, a tmux server still running on the plugin's socket from an older binary is reported (log and notification): its sessions keep the old version until all of them have stopped, and the plugin never stops them itself. A failure leaves supervised sessions unavailable and is reported by `status` and `doctor`; it never fails the install.
 
 ## 5. Lifecycle flows
 
@@ -193,7 +193,7 @@ The settings page edits one of them, `policy.d/webgui.json` (installed as `50-us
 
 | Command | Purpose |
 |---|---|
-| `status [--json]` | Plugin version, Claude version, verify state, tmux state, mode, DATA_DIR with its apparent size and the transcripts' share of it (`data_dir.bytes`, `data_dir.transcripts_bytes`; `du -sxb` bounded to 10 s, null when unknown), auth present yes/no (never print the token), policy files loaded, managed CLAUDE.md present (`claude_md`), sessions, workspaces |
+| `status [--json]` | Plugin version, Claude version, verify state, tmux state (`tmux.server_version`: the version of a server running on the plugin's socket, empty when none; it differs from `tmux.version` after an update until every session has stopped), mode, DATA_DIR with its apparent size and the transcripts' share of it (`data_dir.bytes`, `data_dir.transcripts_bytes`; `du -sxb` bounded to 10 s, null when unknown), auth present yes/no (never print the token), policy files loaded, managed CLAUDE.md present (`claude_md`), sessions, workspaces |
 | `workspaces [--json]` | The directories of the current work dir whose names are workspace names, each with its path, mtime and supervised session state (`name\|path\|mtime\|state` in JSON, like `sessions`); symlinks and other names are skipped |
 | `work <name>` | Create a workspace and `cd` hint (prints the path; can't change the parent shell's cwd) |
 | `doctor` | Self-checks (PASS/WARN/FAIL lines) followed by `claude doctor` through the launcher; exit 1 when a check failed |
@@ -201,7 +201,7 @@ The settings page edits one of them, `policy.d/webgui.json` (installed as `50-us
 | `restore` | Run the restore step manually |
 | `token set` / `token clear` / `token status` | Emergency token (reads from stdin, never args) |
 | `verify` | Re-hash the installed binary against the pinned sha256 |
-| `doctor` | Run `claude doctor` through the launcher plus plugin self-checks (flash SMB export from `disks.ini`, DATA_DIR on `/mnt/user` vs pool, free flash space, binary and tmux verify, policy files present) |
+| `doctor` | Run `claude doctor` through the launcher plus plugin self-checks (flash SMB export from `disks.ini`, DATA_DIR on `/mnt/user` vs pool, free flash space, binary and tmux verify, a tmux server older than the installed tmux, policy files present) |
 
 ## 12. WebGUI
 
@@ -237,6 +237,7 @@ Use Unraid's `/usr/local/emhttp/webGui/scripts/notify` with `-e "Claude Code"`:
 - binary verification failed (alert)
 - running a previous version after a failed update (warning)
 - tmux unavailable (warning)
+- sessions still running in the tmux an update replaced (warning)
 - invalid policy drop-in skipped (warning)
 - sessions restored or failed (normal or warning)
 - flash share exported while an emergency token exists (alert)
@@ -245,7 +246,7 @@ Use Unraid's `/usr/local/emhttp/webGui/scripts/notify` with `-e "Claude Code"`:
 
 1. Unraid version(s) under test; glibc version; does the `linux-x64` binary run? **Partly answered**: glibc 2.40 (7.0) to 2.43 (7.3); the binary is expected to run. **[ON-BOX]** run it.
 2. Binary size; is `zstd` present? **Answered**: 292,232,560 bytes; `zstd` present but unused.
-3. tmux, screen, jq, gpg present? **Answered**: tmux and screen absent (bundled tmux from Slackware 15.0), jq present on 7.0 but unused, gpg absent.
+3. tmux, screen, jq, gpg present? **Answered**: tmux and screen absent (bundled tmux, a pinned Slackware build; section 4), jq present on 7.0 but unused, gpg absent.
 4. `/boot` and `/mnt` mount propagation; does the unshare-ro launcher work? **[ON-BOX]**; design does not depend on the propagation type.
 5. `CLAUDE_CONFIG_DIR` placement of `.claude.json`; trust persistence. **Documented**; **[ON-BOX]** confirm.
 6. Hook stdin fields. **Answered** from the hooks reference (SPIKE §6).
