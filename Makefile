@@ -13,7 +13,7 @@ SH_FILES    := $(shell ./scripts/list-shell-files)
 PHP_FILES   := $(shell find src scripts tests -name '*.php' -not -path 'tests/vendor/*' | sort)
 PLG_TEMPLATE := plugin/$(PLUGIN).plg.in
 
-.PHONY: check lint test build fmt lint-shell lint-php lint-plg lint-ca lint-workflows lint-escaping test-bats test-php list-shell-files e2e-install e2e-redirect e2e
+.PHONY: check lint test build fmt lint-shell lint-php lint-plg lint-ca lint-workflows lint-escaping test-bats test-php list-shell-files e2e-install e2e-redirect e2e-tmux e2e
 
 check: lint test
 	@echo "check: ok"
@@ -93,6 +93,12 @@ e2e-install:
 # container: ./scripts/dev-env --root make e2e-redirect).
 e2e-redirect:
 	tests/e2e/tmux-redirect.sh
+
+# Issue #22 end to end: the real old and pinned Slackware tmux binaries on the
+# libraries of current Unraid hosts (needs the hostenv image and network:
+# DEV_ENV_IMAGE=hostenv ./scripts/dev-env make e2e-tmux).
+e2e-tmux:
+	tests/e2e/tmux-ncurses.sh
 
 # The emulated host: all nine scenarios (needs root and --privileged:
 # DEV_ENV_DOCKER_ARGS=--privileged ./scripts/dev-env --root make e2e).

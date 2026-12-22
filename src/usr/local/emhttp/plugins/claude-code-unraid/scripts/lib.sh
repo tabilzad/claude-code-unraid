@@ -41,6 +41,8 @@ DISKS_INI="$ROOT/var/local/emhttp/disks.ini"
 DOCKER_CFG="$ROOT/boot/config/docker.cfg"
 BINARY_STATE="$RUN_DIR/binary.state"
 TMUX_STATE="$RUN_DIR/tmux.state"
+TMUX_BIN="$LIB_DIR/bin/tmux"
+TMUX_SOCK="$RUN_DIR/tmux.sock"
 MODE_FILE="$RUN_DIR/mode"
 INSTALL_LOG="$LOG_DIR/install.log"
 LOG_MAX_BYTES=524288
@@ -480,4 +482,22 @@ prune_cache() {
     rm -f -- "$dir/$f" "$dir/$f.sha256"
     log info "pruned old cached file $f"
   done < <(cd "$dir" && ls -1t -- "$prefix"* 2>/dev/null)
+}
+
+# ---------------------------------------------------------------------------
+# tmux
+# ---------------------------------------------------------------------------
+
+# tmux_server_version: the version of the tmux server listening on the
+#   plugin's socket, or nothing when no server answers within 5 s. Replacing
+#   the bundled binary does not touch a running server: sessions started before
+#   a plugin update keep running in the old version until all of them have
+#   ended (issue #22), so this can differ from the installed version. Without
+#   a socket there is no server, and no process is started to find that out.
+tmux_server_version() {
+  local v
+  [ -e "$TMUX_SOCK" ] && [ -x "$TMUX_BIN" ] || return 0
+  v=$(run_with_timeout 5 "$TMUX_BIN" -S "$TMUX_SOCK" display-message -p '#{version}' 2>/dev/null | head -n1) || true
+  [[ "$v" =~ ^[0-9A-Za-z._-]{1,32}$ ]] && printf '%s' "$v"
+  return 0
 }

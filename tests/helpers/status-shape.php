@@ -9,7 +9,8 @@ $ok = ($s['plugin_version'] ?? null) === '2026.01.02.3'
     && ($s['claude']['verified'] ?? null) === true
     && ($s['claude']['error'] ?? null) === ''
     && ($s['tmux']['available'] ?? null) === true
-    && ($s['tmux']['version'] ?? null) === '3.2a'
+    && ($s['tmux']['version'] ?? null) === '3.5a'
+    && ($s['tmux']['server_version'] ?? null) === ''
     && ($s['mode'] ?? null) === 'fallback'
     && ($s['data_dir']['valid'] ?? null) === true
     && ($s['data_dir']['fuse'] ?? null) === true

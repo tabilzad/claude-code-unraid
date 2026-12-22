@@ -142,18 +142,24 @@ make_release 9.0.1
 make_release 9.0.2
 sha_of() { sha256sum "$1" | cut -d' ' -f1; }
 size_of() { stat -c %s "$1"; }
+# The fake tmux package carries the pinned package's name (install-tmux only
+# accepts that basename) and reports its version (install-tmux runs it once).
+TMUX_PKG=$(sed -n 's/^TMUX_PKG=//p' "$REPO/release/tmux.lock")
+TMUX_VERSION=${TMUX_PKG#tmux-}
+TMUX_VERSION=${TMUX_VERSION%%-x86_64-*}
 mkdir -p "$E2E/tmuxpkg/usr/bin" "$E2E/tmuxpkg/install"
 {
-  cat <<'EOF'
+  cat <<EOF
 #!/usr/bin/env bash
-# fake tmux for the emulated host: the state dir has a default here
-export FAKE_TMUX_STATE="${FAKE_TMUX_STATE:-/run/claude-code-unraid/fake-tmux}"
+# fake tmux for the emulated host: the state dir and the version have defaults here
+export FAKE_TMUX_STATE="\${FAKE_TMUX_STATE:-/run/claude-code-unraid/fake-tmux}"
+export FAKE_TMUX_VERSION="\${FAKE_TMUX_VERSION:-$TMUX_VERSION}"
 EOF
   tail -n +2 "$REPO/tests/helpers/fake-tmux.bash"
 } >"$E2E/tmuxpkg/usr/bin/tmux"
 chmod 0755 "$E2E/tmuxpkg/usr/bin/tmux"
 printf 'tmux: fake\n' >"$E2E/tmuxpkg/install/slack-desc"
-(cd "$E2E/tmuxpkg" && tar -cJf "$E2E/bucket/tmux-3.2a-x86_64-1.txz" usr install)
+(cd "$E2E/tmuxpkg" && tar -cJf "$E2E/bucket/$TMUX_PKG" usr install)
 
 # Packages and plgs for two plugin versions, pointed at the bucket.
 build_plg() { # PLUGIN_VERSION CLAUDE_VER OUT
@@ -169,9 +175,9 @@ build_plg() { # PLUGIN_VERSION CLAUDE_VER OUT
     -e "s|^<!ENTITY claudeSHA256  \"[^\"]*\">|<!ENTITY claudeSHA256  \"$(sha_of "$E2E/bucket/$cver/linux-x64/claude")\">|" \
     -e "s|^<!ENTITY claudeURL     \"[^\"]*\">|<!ENTITY claudeURL     \"file://$E2E/bucket/$cver/linux-x64/claude\">|" \
     -e "s|^<!ENTITY claudeSize    \"[^\"]*\">|<!ENTITY claudeSize    \"$(size_of "$E2E/bucket/$cver/linux-x64/claude")\">|" \
-    -e "s|^<!ENTITY tmuxURL       \"[^\"]*\">|<!ENTITY tmuxURL       \"file://$E2E/bucket/tmux-3.2a-x86_64-1.txz\">|" \
-    -e "s|^<!ENTITY tmuxSHA256    \"[^\"]*\">|<!ENTITY tmuxSHA256    \"$(sha_of "$E2E/bucket/tmux-3.2a-x86_64-1.txz")\">|" \
-    -e "s|^<!ENTITY tmuxSize      \"[^\"]*\">|<!ENTITY tmuxSize      \"$(size_of "$E2E/bucket/tmux-3.2a-x86_64-1.txz")\">|" \
+    -e "s|^<!ENTITY tmuxURL       \"[^\"]*\">|<!ENTITY tmuxURL       \"file://$E2E/bucket/$TMUX_PKG\">|" \
+    -e "s|^<!ENTITY tmuxSHA256    \"[^\"]*\">|<!ENTITY tmuxSHA256    \"$(sha_of "$E2E/bucket/$TMUX_PKG")\">|" \
+    -e "s|^<!ENTITY tmuxSize      \"[^\"]*\">|<!ENTITY tmuxSize      \"$(size_of "$E2E/bucket/$TMUX_PKG")\">|" \
     "$plg"
   mkdir -p "$FLASH/pkg"
   cp "$txz" "$FLASH/pkg/" # the package is "cached" (its URL never resolves here)

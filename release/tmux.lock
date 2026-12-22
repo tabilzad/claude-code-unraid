@@ -1,9 +1,12 @@
 # tmux package bundled by the plugin (extracted into /usr/local/lib/claude-code-unraid/bin).
-# Source: Slackware 15.0 release tree (frozen; URLs there never change).
-# Verified 2026-10-22: tmux-3.2a-x86_64-1.txz.asc is a VALIDSIG by the Slackware
+# Source: the cumulative archive of slackware64-current on slackware.uk (an official
+# Slackware mirror), which keeps every package -current ever shipped at a fixed URL.
+# 3.5a is the newest Slackware build whose glibc needs (2.38) fit Unraid 7.0.0 (2.40);
+# 3.2a from Slackware 15.0 crashes with Unraid's ncurses 6.5 (issue #22, SPIKE section 12).
+# Verified 2026-12-21: tmux-3.5a-x86_64-1.txz.asc is a VALIDSIG by the Slackware
 # Linux Project key EC5649DA401E22ABFA6736EF6A4463C040102233 (docs/SPIKE.md section 12).
 # Edit only after re-verifying the signature; the box checks TMUX_SHA256 before extracting.
-TMUX_PKG=tmux-3.2a-x86_64-1.txz
-TMUX_URL=https://mirrors.slackware.com/slackware/slackware64-15.0/slackware64/ap/tmux-3.2a-x86_64-1.txz
-TMUX_SHA256=c54aaafd013b09ade3ffbdc553b64b9a29835bc717435982defced205a6772b9
-TMUX_SIZE=366896
+TMUX_PKG=tmux-3.5a-x86_64-1.txz
+TMUX_URL=https://slackware.uk/cumulative/slackware64-current/slackware64/ap/tmux-3.5a-x86_64-1.txz
+TMUX_SHA256=cce3471ec96d6d011504c60a5db321c690f6b888a9dd7331587edfcd07aaa132
+TMUX_SIZE=413000

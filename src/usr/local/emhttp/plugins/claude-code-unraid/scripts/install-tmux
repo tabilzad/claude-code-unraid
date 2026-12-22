@@ -2,15 +2,20 @@
 # install-tmux: provide the bundled tmux at /usr/local/lib/claude-code-unraid/bin/tmux.
 #
 # Unraid ships no terminal multiplexer, and supervised sessions need one to
-# attach to. The plugin fetches the frozen Slackware 15.0 tmux package (pinned
-# by sha256 in release/tmux.lock; CI verified the Slackware signature), caches
-# it on flash next to the plugin package, verifies it and extracts only
+# attach to. The plugin fetches a Slackware-built tmux package from the
+# slackware64-current cumulative archive (pinned by sha256 in release/tmux.lock;
+# the Slackware signature was verified by hand when it was pinned), caches it
+# on flash next to the plugin package, verifies it and extracts only
 # usr/bin/tmux into the plugin's own directory. Nothing outside the plugin's
 # directories changes, so a user's own tmux (NerdTools) is untouched.
 #
+# The extracted binary must run on this host and report the pinned version
+# before it replaces the installed one, so a package that cannot run here
+# never takes the place of one that can.
+#
 # Inputs (environment, rendered into the plg from release/tmux.lock):
 #   TMUX_PKG     tmux-<ver>-x86_64-<build>.txz
-#   TMUX_URL     https://mirrors.slackware.com/slackware/slackware64-15.0/slackware64/ap/<TMUX_PKG>
+#   TMUX_URL     https://slackware.uk/cumulative/slackware64-current/slackware64/ap/<TMUX_PKG>
 #   TMUX_SHA256  64 lowercase hex
 #   TMUX_SIZE    bytes (optional)
 #
@@ -23,7 +28,7 @@ CCU_SCRIPT_NAME=install-tmux
 # shellcheck source=src/usr/local/emhttp/plugins/claude-code-unraid/scripts/lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-MIRROR_BASE=https://mirrors.slackware.com/slackware/slackware64-15.0/slackware64/ap
+ARCHIVE_BASE=https://slackware.uk/cumulative/slackware64-current/slackware64/ap
 
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
@@ -40,8 +45,8 @@ main() {
     problem="TMUX_PKG is not a Slackware tmux package name"
   fi
   [[ "$sha" =~ ^[a-f0-9]{64}$ ]] || problem=${problem:-"TMUX_SHA256 is not 64 lowercase hex characters"}
-  if [ -z "$problem" ] && ! url_allowed "$url" "$MIRROR_BASE/$pkg"; then
-    problem="TMUX_URL is not the Slackware 15.0 mirror URL for $pkg"
+  if [ -z "$problem" ] && ! url_allowed "$url" "$ARCHIVE_BASE/$pkg"; then
+    problem="TMUX_URL is not the Slackware archive URL for $pkg"
   fi
   if [ -n "$size" ] && ! [[ "$size" =~ ^[0-9]+$ ]]; then
     problem=${problem:-"TMUX_SIZE is not a number"}
@@ -53,10 +58,10 @@ main() {
   fi
 
   mkdir -p -- "$RUN_DIR" "$LIB_DIR/bin" "$FLASH_DIR/pkg" "$LOG_DIR"
-  local cache="$FLASH_DIR/pkg/$pkg" target="$LIB_DIR/bin/tmux"
+  local cache="$FLASH_DIR/pkg/$pkg" target="$TMUX_BIN"
 
-  # The Slackware redirector may send us to an http mirror; the pinned sha256
-  # is what guarantees integrity, so redirects are allowed for this artifact.
+  # A mirror may redirect, even to http; the pinned sha256 is what guarantees
+  # integrity, so redirects are allowed for this artifact (issue #7).
   if ! CCU_DOWNLOAD_REDIRECTS=any fetch_verified "tmux $version" "$url" "$sha" "$size" "$cache"; then
     log err "tmux: $FETCH_ERROR"
     record_error "$FETCH_ERROR"
@@ -64,9 +69,13 @@ main() {
     return 0
   fi
 
-  local work extracted bin_sha
-  work=$(mktemp -d -- "$RUN_DIR/tmux.XXXXXXXX") || {
-    record_error "cannot create a temporary directory under $RUN_DIR"
+  # Extract under the plugin's lib directory, not /run: the binary is run
+  # once below, and Unraid mounts /run noexec. A leftover from an interrupted
+  # run goes first (invariant 9).
+  local work extracted bin_sha probe
+  rm -rf -- "$LIB_DIR"/.tmux.* 2>/dev/null || true
+  work=$(mktemp -d -- "$LIB_DIR/.tmux.XXXXXXXX") || {
+    record_error "cannot create a temporary directory under $LIB_DIR"
     return 0
   }
   extracted="$work/usr/bin/tmux"
@@ -74,6 +83,16 @@ main() {
     rm -rf -- "$work"
     log err "tmux: the verified package does not contain usr/bin/tmux"
     record_error "package $pkg does not contain usr/bin/tmux"
+    return 0
+  fi
+  # `tmux -V` starts no server; it fails when the host's libraries do not
+  # satisfy the binary (glibc, ncurses symbol versions).
+  probe=$(run_with_timeout 10 "$extracted" -V 2>&1 | head -c 300 | tr -d '\r' | tr '\n' ' ' | sed 's/ *$//')
+  if [ "$probe" != "tmux $version" ]; then
+    rm -rf -- "$work"
+    log err "tmux $version does not run on this host (tmux -V: ${probe:-no output})"
+    record_error "tmux $version does not run on this host (tmux -V: ${probe:-no output})"
+    notify warning "tmux unavailable" "The bundled tmux $version does not run on this Unraid version, so supervised Claude Code sessions are unavailable. See /var/log/$PLUGIN/install.log. The plugin keeps working without it."
     return 0
   fi
   bin_sha=$(sha256_of "$extracted")
@@ -88,7 +107,19 @@ main() {
   prune_cache "$FLASH_DIR/pkg" tmux- "$pkg"
   state_write "$TMUX_STATE" "pkg=$pkg" "version=$version" "path=$target" "source=$FETCH_SOURCE" "error=" "updated_at=$(now)"
   log info "tmux $version ready at $target (source: $FETCH_SOURCE)"
+  warn_old_server "$version"
   return 0
+}
+
+# warn_old_server VERSION: after an update replaced the binary, sessions that
+# were already running stay in the old tmux server until every one of them has
+# ended. Say so; stopping them is the user's call, not the installer's.
+warn_old_server() {
+  local installed=$1 running
+  running=$(tmux_server_version)
+  [ -n "$running" ] && [ "$running" != "$installed" ] || return 0
+  log warning "supervised sessions are still running in tmux $running; they move to tmux $installed once all of them have been stopped"
+  notify warning "Restart Claude Code sessions" "Supervised sessions are still running in tmux $running, which this update replaced with tmux $installed. They move to the new version only after all of them have stopped: stop them and start them again (claude-unraid stop --all), or reboot, when convenient."
 }
 
 main "$@"

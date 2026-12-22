@@ -185,7 +185,7 @@ and the `claude-code-unraid` lines in `/var/log/syslog`. Issues:
 The plugin is MIT licensed ([LICENSE](LICENSE)); third-party notices are in
 [NOTICE](NOTICE). **Claude Code is proprietary Anthropic software**, downloaded from
 Anthropic's servers at install time and governed by Anthropic's terms; the plugin never
-redistributes it. tmux (ISC) is fetched as the unmodified Slackware 15.0 package from an
+redistributes it. tmux (ISC) is fetched as an unmodified Slackware package from an
 official Slackware mirror.
 
 ## Development

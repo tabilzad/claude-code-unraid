@@ -36,9 +36,12 @@ The pinned fingerprint and the base URL are constants in the script. The only ov
 are for the offline test suite and are accepted solely with `CLAUDE_RELEASE_TEST_MODE=1`,
 with a key file that lives under `tests/`.
 
-`release/tmux.lock` pins the Slackware 15.0 tmux package the same way (URL, sha256,
-size). It was verified by hand against the Slackware signing key (see `docs/SPIKE.md`,
-section 12) and only changes with a new manual verification.
+`release/tmux.lock` pins a Slackware tmux package the same way (URL, sha256, size). It
+was verified by hand against the Slackware signing key (see `docs/SPIKE.md`, section 12)
+and only changes with a new manual verification. A new pin must also pass
+`DEV_ENV_IMAGE=hostenv ./scripts/dev-env make e2e-tmux` (CI runs it), which downloads the
+package through the real `install-tmux` and checks that it needs no newer glibc or ncurses
+than Unraid 7.0.0 ships and survives the issue #22 scenarios.
 
 ## Automatic bump proposals
 

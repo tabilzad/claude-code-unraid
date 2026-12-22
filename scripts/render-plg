@@ -124,7 +124,7 @@ claude_size=$(lock_get "$lock" CLAUDE_SIZE '^[0-9]+$')
 [ "$claude_url" = "https://downloads.claude.ai/claude-code-releases/$claude_version/linux-x64/claude" ] || die "CLAUDE_URL does not match CLAUDE_VERSION"
 
 tmux_pkg=$(lock_get "$tmux_lock" TMUX_PKG '^tmux-[0-9A-Za-z._]+-x86_64-[0-9]+\.txz$')
-tmux_url=$(lock_get "$tmux_lock" TMUX_URL '^https://mirrors\.slackware\.com/slackware/slackware64-15\.0/slackware64/ap/tmux-[0-9A-Za-z._]+-x86_64-[0-9]+\.txz$')
+tmux_url=$(lock_get "$tmux_lock" TMUX_URL '^https://slackware\.uk/cumulative/slackware64-current/slackware64/ap/tmux-[0-9A-Za-z._]+-x86_64-[0-9]+\.txz$')
 tmux_sha256=$(lock_get "$tmux_lock" TMUX_SHA256 "$sha256_re")
 tmux_size=$(lock_get "$tmux_lock" TMUX_SIZE '^[0-9]+$')
 [ "${tmux_url##*/}" = "$tmux_pkg" ] || die "TMUX_URL does not end with TMUX_PKG"

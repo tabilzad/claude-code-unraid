@@ -34,8 +34,8 @@
 <!ENTITY claudeSHA256  "356733f185fa988e6bf3aa9a555269fdd167982a2e2a80d3c8a78037bb92ad58">
 <!ENTITY claudeURL     "https://downloads.claude.ai/claude-code-releases/2.1.308/linux-x64/claude">
 <!ENTITY claudeSize    "292232560">
-<!ENTITY tmuxPkg       "tmux-3.2a-x86_64-1.txz">
-<!ENTITY tmuxURL       "https://mirrors.slackware.com/slackware/slackware64-15.0/slackware64/ap/tmux-3.2a-x86_64-1.txz">
+<!ENTITY tmuxPkg       "tmux-3.5a-x86_64-1.txz">
+<!ENTITY tmuxURL       "https://slackware.uk/cumulative/slackware64-current/slackware64/ap/tmux-3.5a-x86_64-1.txz">
 <!ENTITY tmuxSHA256    "c54aaafd013b09ade3ffbdc553b64b9a29835bc717435982defced205a6772b9">
 <!ENTITY tmuxSize      "366896">
 <!ENTITY flashDir      "/boot/config/plugins/&name;">

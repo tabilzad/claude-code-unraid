@@ -6,6 +6,10 @@
 #   ./scripts/dev-env make check        # lint + tests
 #   ./scripts/dev-env bash              # interactive shell
 #
+# DEV_ENV_IMAGE=hostenv selects scripts/hostenv/Dockerfile instead: a userland
+# with the library versions of current Unraid hosts, for the tests that run
+# the real bundled tmux (DEV_ENV_IMAGE=hostenv ./scripts/dev-env make e2e-tmux).
+#
 # Only Docker is required on the host. Set DEV_ENV_DOCKER_ARGS to pass extra
 # flags to `docker run` (for example "--privileged" for namespace tests).
 # `--root` as the first argument runs the command as root inside the container
@@ -20,7 +24,15 @@ if [ "${1:-}" = "--root" ]; then
 fi
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
-dockerfile="$repo/scripts/devenv/Dockerfile"
+case "${DEV_ENV_IMAGE:-devenv}" in
+  devenv) image_dir="$repo/scripts/devenv" image_name=claude-code-unraid-dev ;;
+  hostenv) image_dir="$repo/scripts/hostenv" image_name=claude-code-unraid-hostenv ;;
+  *)
+    echo "dev-env: DEV_ENV_IMAGE must be devenv or hostenv, not '$DEV_ENV_IMAGE'" >&2
+    exit 64
+    ;;
+esac
+dockerfile="$image_dir/Dockerfile"
 
 # Git Bash on Windows rewrites arguments that look like POSIX paths. Docker
 # wants them untouched.
@@ -37,11 +49,11 @@ host_path() {
 }
 
 hash=$(sha256sum "$dockerfile" | cut -c1-12)
-image="claude-code-unraid-dev:$hash"
+image="$image_name:$hash"
 
 if ! docker image inspect "$image" >/dev/null 2>&1; then
   echo "dev-env: building $image (first run takes a few minutes)" >&2
-  docker build --quiet -f "$(host_path "$dockerfile")" -t "$image" "$(host_path "$repo/scripts/devenv")" >/dev/null
+  docker build --quiet -f "$(host_path "$dockerfile")" -t "$image" "$(host_path "$image_dir")" >/dev/null
 fi
 
 mount_src=$(host_path "$repo")

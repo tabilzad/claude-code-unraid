@@ -6,7 +6,8 @@
 |---|---|
 | `./scripts/dev-env make check` | lint (shellcheck, shfmt, php -l, plg lint, actionlint, output escaping) and the unit tests: bats for every script and hook with a fake root, PHP tests for the registry, the page endpoints and the validators |
 | `./scripts/dev-env --root make e2e-install` | Lime's real plugin manager against the rendered plg: install, reboot, corrupt cache, remove, `<LOCAL>` install |
-| `./scripts/dev-env --root make e2e-redirect` | issue #7 (`tests/e2e/tmux-redirect.sh`): the real curl and `install-tmux`, with `mirrors.slackware.com` pointed at a local https redirector (certificate from a throwaway CA in the system trust store) that redirects to a local http mirror. Checks that the old curl flags fail the way #7 reported, that the tmux download follows the redirect and verifies the package, that a default download still refuses it, and that a tampered package over http is rejected |
+| `./scripts/dev-env --root make e2e-redirect` | issue #7 (`tests/e2e/tmux-redirect.sh`): the real curl and `install-tmux`, with the host of `release/tmux.lock` pointed at a local https redirector (certificate from a throwaway CA in the system trust store) that redirects to a local http mirror. Checks that the old curl flags fail the way #7 reported, that the tmux download follows the redirect and verifies the package, that a default download still refuses it, and that a tampered package over http is rejected |
+| `DEV_ENV_IMAGE=hostenv ./scripts/dev-env make e2e-tmux` | issue #22 (`tests/e2e/tmux-ncurses.sh`), in the hostenv image (Debian trixie: glibc 2.41, ncurses 6.5, the library generation of Unraid 7.x) with network access: the real Slackware binaries with a client attached on a pty. Checks that the old 3.2a pin crashes when tmux sends the cursor colour or the clipboard (pane OSC 12, pane OSC 52, `load-buffer -w`), that the real `install-tmux` installs the pinned package over it and reports the 3.2a server still running, that the pinned binary needs nothing newer than Unraid 7.0.0 ships, and that it survives the same three scenarios with the sequence reaching the client |
 | `DEV_ENV_DOCKER_ARGS=--privileged ./scripts/dev-env --root make e2e` | the emulated host (`tests/e2e/emulated-host.sh`): the nine scenarios below through the real plugin manager, pkgtools, the real launcher namespace and the real hooks, with a stub Claude binary |
 
 Emulated-host scenarios:
@@ -21,7 +22,7 @@ Emulated-host scenarios:
 8. corrupt cache and no network: previous version used, warning raised, plg still installed
 9. remove: RAM side gone, cfg, policy drop-ins and data directory kept
 
-CI runs `make check` on every push and the two end-to-end jobs in parallel; the emulated
+CI runs `make check` on every push and the end-to-end jobs in parallel; the emulated
 host runs in a privileged container (it needs mount namespaces and tmpfs mounts) and is
 isolated in its own job for that reason.
 
@@ -45,7 +46,7 @@ with `TXZ_URL=http://<ws>:8000/<package>.txz` passed to `make build`).
 1. **Fresh install (array stopped).** Settings, Array Operation: stop the array. Plugins,
    Install Plugin, paste the plg URL.
    Expected: the dialog ends with the summary box (`Claude Code <ver> (from download)`,
-   `tmux 3.2a`, `storage mode: fallback`); `claude-unraid status` agrees;
+   `tmux 3.5a`, `storage mode: fallback`); `claude-unraid status` agrees;
    `ls -la /boot/config/plugins/claude-code-unraid/bin` shows `claude-<ver>` and its
    `.sha256`; `claude --version` prints the version; `/boot/config/plugins-error` has
    no `claude-code-unraid.plg`.
@@ -85,7 +86,11 @@ with `TXZ_URL=http://<ws>:8000/<package>.txz` passed to `make build`).
    `claude-unraid attach server`, do one action, detach (Ctrl-b d). Reboot. Expected:
    after the array starts, `claude-unraid list` shows `server running`,
    `claude-unraid attach server` shows the conversation history (resumed by id), the
-   syslog has `restore: 1 resumed`.
+   syslog has `restore: 1 resumed`. Then attach from the WebGUI terminal, open a second
+   window (Ctrl-b c), run `printf '\033]12;red\007'` and
+   `printf x | /usr/local/lib/claude-code-unraid/bin/tmux -S /run/claude-code-unraid/tmux.sock load-buffer -w -`,
+   and `exit` the window. Expected: the terminal stays attached and `claude-unraid list`
+   still shows `server running` (issue #22).
 10. **Unsupervised session survives.** In a workspace run plain `claude`, chat once,
     exit. Reboot. `claude --continue` in the same directory restores the conversation.
 11. **Array stop with live sessions.** Start two supervised sessions, then stop the
@@ -129,7 +134,10 @@ with `TXZ_URL=http://<ws>:8000/<package>.txz` passed to `make build`).
 17. **Plugin update.** Install the previous release, then update from Plugins. Expected:
     `claude-unraid status` shows the new plugin version and Claude version,
     `/boot/config/plugins/claude-code-unraid/bin` holds exactly two binaries, mode
-    unchanged (pool if the array was started), sessions untouched.
+    unchanged (pool if the array was started), sessions untouched. When the previous
+    release bundled another tmux and a supervised session was running during the update,
+    a "Restart Claude Code sessions" notification appears and `claude-unraid status`
+    says the running sessions still use the old tmux.
 18. **Unraid OS update.** Update Unraid with the plugin installed. After the reboot the
     plugin is listed as installed, `claude --version` works, the policy baseline exists.
 19. **Plugin removal.** Plugins, Remove. Expected: the dialog lists what was kept;

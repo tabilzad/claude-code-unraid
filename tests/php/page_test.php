@@ -29,7 +29,7 @@ function page_status_full(): array
     return [
         'plugin_version' => '2026.10.31.4',
         'claude' => ['version' => '2.1.309', 'source' => 'download', 'verified' => true, 'error' => ''],
-        'tmux' => ['available' => true, 'version' => '3.2a', 'error' => ''],
+        'tmux' => ['available' => true, 'version' => '3.5a', 'error' => ''],
         'mode' => 'pool',
         'config_dir' => '/mnt/cache/appdata/claude-code-unraid/config',
         'data_dir' => ['path' => '/mnt/cache/appdata/claude-code-unraid', 'valid' => true, 'fuse' => false, 'reason' => '', 'bytes' => 12345678, 'transcripts_bytes' => 1234],
