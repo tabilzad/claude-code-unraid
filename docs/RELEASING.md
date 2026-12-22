@@ -51,6 +51,14 @@ request titled `claude-code: OLD → NEW` whose body carries the verification ou
 never pushes to `main`. A maintainer reviews the diff (one lock file) and merges; a plugin
 release is a separate, tagged step.
 
+Each run then closes, with a comment, the open `claude-bump/<version>` pull requests that
+are superseded (`scripts/close-superseded-bumps`): those for a version main already pins
+or has passed, and those older than the version just proposed, whose comment links the
+new pull request. This also happens on days when stable has nothing newer. A bump pull
+request newer than the stable channel (stable went back) is left open for a maintainer.
+Branches are kept, so a closed pull request can be reopened; `--dry-run` shows what a run
+would close.
+
 The pull request is opened with the default `GITHUB_TOKEN`, which GitHub refuses
 (`GitHub Actions is not permitted to create or approve pull requests`) until "Allow
 GitHub Actions to create and approve pull requests" is enabled under Settings, Actions,

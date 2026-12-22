@@ -4,7 +4,9 @@ name: Claude Code bump
 # release/claude-code.lock. When a newer version exists, verify its signed
 # manifest and the binary, update the lock and open a pull request. Nothing is
 # ever pushed to main: a human reviews and merges, and the merge is what later
-# produces a plugin release.
+# produces a plugin release. Each run then closes the bump pull requests that
+# are superseded: older than that proposal, or already reached by main
+# (scripts/close-superseded-bumps).
 #
 # Note: the default GITHUB_TOKEN can open the pull request only when the
 # repository setting "Allow GitHub Actions to create and approve pull requests"
@@ -121,3 +123,16 @@ jobs:
             gh pr create --base main --head "$branch" --title "$title" --body-file "$body" --label "claude-code-bump" || \
             gh pr create --base main --head "$branch" --title "$title" --body-file "$body"
           fi
+
+      # Also runs when stable has nothing newer: bump PRs that main has caught
+      # up with are closed then.
+      - name: Close superseded bump pull requests
+        env:
+          GH_TOKEN: ${{ secrets.BUMP_TOKEN || github.token }}
+          CURRENT: ${{ steps.candidate.outputs.current }}
+          CANDIDATE: ${{ steps.candidate.outputs.candidate }}
+        run: |
+          set -euo pipefail
+          args=(--current "$CURRENT")
+          if [ -n "$CANDIDATE" ]; then args+=(--candidate "$CANDIDATE"); fi
+          ./scripts/close-superseded-bumps "${args[@]}"
